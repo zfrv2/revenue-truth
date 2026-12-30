@@ -1,0 +1,53 @@
+# The semantic layer. The assistant can only ask for what is listed here. It never writes SQL.
+metrics:
+  net_revenue:
+    label: Net revenue
+    unit: EUR
+    from: "(select date_key, channel, revenue_cents as cents from gold.fct_order_line where not is_cancelled union all select date_key, channel, -amount_cents from gold.fct_refund)"
+    sql: "sum(cents) / 100.0"
+    by: [month, channel]
+    why_not: {category: "Refunds are recorded for a whole order, so splitting net revenue by category would be a guess. Ask for gross revenue by category."}
+  gross_revenue:
+    label: Gross revenue
+    unit: EUR
+    from: "(select f.*, p.category from gold.fct_order_line f join gold.dim_product p using (product_key) where not is_cancelled)"
+    sql: "sum(revenue_cents) / 100.0"
+    by: [month, channel, category]
+  orders:
+    label: Orders
+    unit: count
+    from: "(select * from gold.fct_order_line where not is_cancelled)"
+    sql: "count(distinct order_id)"
+    by: [month, channel]
+  average_order_value:
+    label: Average order value
+    unit: EUR
+    from: "(select * from gold.fct_order_line where not is_cancelled)"
+    sql: "sum(revenue_cents) / 100.0 / count(distinct order_id)"
+    by: [month, channel]
+  gross_margin:
+    label: Gross margin
+    unit: percent
+    from: "(select f.*, p.category from gold.fct_order_line f join gold.dim_product p using (product_key) where not is_cancelled)"
+    sql: "100.0 * sum(revenue_cents - cost_cents) / sum(revenue_cents)"
+    by: [month, channel, category]
+    roles: [finance]
+  web_revenue:
+    label: Web analytics revenue
+    unit: EUR
+    from: gold.fct_web_purchase
+    sql: "sum(value_cents) / 100.0"
+    by: [month]
+  tracking_coverage:
+    label: Tracking coverage
+    unit: percent
+    from: gold.fct_order_line
+    sql: "100.0 * count(distinct order_id) filter (where order_id in (select transaction_id from gold.fct_web_purchase)) / count(distinct order_id)"
+    by: [month, channel]
+  revenue_gap:
+    label: Revenue bridge from web analytics to net revenue
+    unit: EUR
+    from: gold.mart_revenue_bridge
+    sql: "sum(cents) / 100.0"
+    by: [step]
+    always_by: step

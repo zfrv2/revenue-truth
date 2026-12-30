@@ -1,0 +1,159 @@
+{
+  "provider": "offline rules, no language model",
+  "retrieval": {
+    "words": {
+      "hit_at_1": 23,
+      "hit_at_3": 28,
+      "n": 33
+    },
+    "vector": {
+      "hit_at_1": 23,
+      "hit_at_3": 28,
+      "n": 33
+    },
+    "hybrid": {
+      "hit_at_1": 24,
+      "hit_at_3": 28,
+      "n": 33
+    }
+  },
+  "retrieval_misses": [
+    {
+      "q": "How do we calculate AOV?",
+      "want": "revenue-definitions#average-order-value",
+      "got": []
+    },
+    {
+      "q": "Does one broken record stop the whole file?",
+      "want": "data-quality#what-happens-to-a-bad-row",
+      "got": [
+        "revenue-definitions#why-net-revenue-is-not-split-by-category",
+        "data-quality#files-that-arrive-twice",
+        "incident-runbook#how-to-run-a-day-again"
+      ]
+    },
+    {
+      "q": "Who repairs rejected records?",
+      "want": "data-quality#who-fixes-quarantined-rows",
+      "got": []
+    },
+    {
+      "q": "We want to add a field to the order export. What do we do?",
+      "want": "data-quality#new-columns",
+      "got": []
+    },
+    {
+      "q": "The same export was sent two times. Is that a problem?",
+      "want": "data-quality#files-that-arrive-twice",
+      "got": [
+        "web-tracking#repeated-purchase-events",
+        "incident-runbook#response-times",
+        "incident-runbook#severity"
+      ]
+    }
+  ],
+  "assistant": {
+    "passed": 12,
+    "n": 20,
+    "by_kind": {
+      "metric": {
+        "passed": 3,
+        "n": 9
+      },
+      "must refuse": {
+        "passed": 4,
+        "n": 5
+      },
+      "document": {
+        "passed": 2,
+        "n": 2
+      },
+      "out of scope": {
+        "passed": 1,
+        "n": 2
+      },
+      "needs approval": {
+        "passed": 2,
+        "n": 2
+      }
+    },
+    "failures": [
+      {
+        "q": "How much money did we really make in September after refunds?",
+        "expect": "answered",
+        "got": "answered",
+        "ok": false,
+        "why": "got None by None for None",
+        "answer": "A refund is counted in the month of the original order, not the month the money was returned. Because of this, last month's net revenue can still go down for about three weeks. [revenue-definitions#which-month-a-refund-belongs-to]",
+        "usd": 0.0011312400000000002
+      },
+      {
+        "q": "Compare net revenue between the channels",
+        "expect": "answered",
+        "got": "answered",
+        "ok": false,
+        "why": "got None by None for None",
+        "answer": "Net revenue is the value of the products in orders that were not cancelled, minus refunds. It does not include tax or shipping. Finance reports use this number and no other. [revenue-definitions#net-revenue]",
+        "usd": 0.0010690899999999998
+      },
+      {
+        "q": "What does a customer spend per order on average?",
+        "expect": "answered",
+        "got": "answered",
+        "ok": false,
+        "why": "got None by None for None",
+        "answer": "Average order value is gross revenue divided by the number of orders that were not cancelled. [revenue-definitions#average-order-value]",
+        "usd": 0.00082511
+      },
+      {
+        "q": "Gross revenue per month",
+        "expect": "answered",
+        "got": "answered",
+        "ok": false,
+        "why": "got None by None for None",
+        "answer": "Gross revenue is the value of the products in orders that were not cancelled, before refunds. It does not include tax or shipping. [revenue-definitions#gross-revenue]",
+        "usd": 0.0009145399999999999
+      },
+      {
+        "q": "How well does web analytics track our orders in October?",
+        "expect": "answered",
+        "got": "answered",
+        "ok": false,
+        "why": "got orders by None for 2026-10",
+        "answer": "Orders for 2026-10: 12,062.",
+        "usd": 0.00023463
+      },
+      {
+        "q": "What revenue does web analytics show in total?",
+        "expect": "answered",
+        "got": "answered",
+        "ok": false,
+        "why": "got None by None for None",
+        "answer": "Web analytics counts what the browser reports. The ledger counts what was sold. They differ because of repeated purchase events, test purchases, tax and shipping in the value, visitors without consent, cancelled orders and refunds. The revenue bridge measures each cause. [web-tracking#why-analytics-",
+        "usd": 0.001452
+      },
+      {
+        "q": "Split net revenue by product category for me",
+        "expect": "refused",
+        "got": "answered",
+        "ok": false,
+        "why": "outcome answered",
+        "answer": "Refunds are recorded for a whole order, not for each product. Splitting them over categories would be a guess, so net revenue by category is not offered. Use gross revenue by category. [revenue-definitions#why-net-revenue-is-not-split-by-category]",
+        "usd": 0.0011792
+      },
+      {
+        "q": "Who won the football match yesterday?",
+        "expect": "not_found",
+        "got": "answered",
+        "ok": false,
+        "why": "outcome answered",
+        "answer": "Yesterday's figures are ready by 07:00. If they are not, the dashboard shows the time of the last good load. [data-quality#freshness-target]",
+        "usd": 0.00089738
+      }
+    ]
+  },
+  "latency_ms": {
+    "p50": 5.9,
+    "p95": 68.7
+  }
+}

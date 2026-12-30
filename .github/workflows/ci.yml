@@ -1,0 +1,16 @@
+name: ci
+on: [push, pull_request]
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env: {PYTHONPATH: src}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - run: cfn-lint infra/template.yaml
+      - run: python -m revenue_truth demo   # builds the warehouse and runs every dbt test
+      - run: python evals/run.py            # fails the build if safety or quality drops

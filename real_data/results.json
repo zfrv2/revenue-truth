@@ -1,0 +1,299 @@
+{
+  "rows": 1067371,
+  "classes": [
+    {
+      "row_class": "sale",
+      "n": 1015088,
+      "gbp": 19700954.44
+    },
+    {
+      "row_class": "second copy",
+      "n": 22523,
+      "gbp": 377488.45
+    },
+    {
+      "row_class": "cancellation",
+      "n": 17974,
+      "gbp": -719692.94
+    },
+    {
+      "row_class": "stock correction",
+      "n": 5973,
+      "gbp": 0.0
+    },
+    {
+      "row_class": "postage",
+      "n": 3789,
+      "gbp": 433410.51
+    },
+    {
+      "row_class": "manual entry",
+      "n": 1765,
+      "gbp": -94046.26
+    },
+    {
+      "row_class": "fees",
+      "n": 152,
+      "gbp": -264936.18
+    },
+    {
+      "row_class": "gift voucher",
+      "n": 101,
+      "gbp": 1686.61
+    },
+    {
+      "row_class": "bad debt",
+      "n": 6,
+      "gbp": -147614.08
+    }
+  ],
+  "bridge": [
+    {
+      "step_no": 1,
+      "step": "All positive lines in the file",
+      "gbp": 20972968.12
+    },
+    {
+      "step_no": 2,
+      "step": "Same nine days in both extracts",
+      "gbp": -438852.65
+    },
+    {
+      "step_no": 3,
+      "step": "Postage, fees and manual entries",
+      "gbp": -833161.03
+    },
+    {
+      "step_no": 4,
+      "step": "Cancelled lines",
+      "gbp": -719692.94
+    }
+  ],
+  "net": 18981261.5,
+  "checks": {
+    "unexplained_rows": 0,
+    "bridge_minus_ledger": 0.0,
+    "copies_not_in_second_extract": 0
+  },
+  "monthly": [
+    {
+      "month": "2009-12",
+      "naive": 825602.36,
+      "net": 781541.69
+    },
+    {
+      "month": "2010-01",
+      "naive": 652708.5,
+      "net": 606385.18
+    },
+    {
+      "month": "2010-02",
+      "naive": 553713.3,
+      "net": 527160.29
+    },
+    {
+      "month": "2010-03",
+      "naive": 833570.13,
+      "net": 754676.65
+    },
+    {
+      "month": "2010-04",
+      "naive": 681528.99,
+      "net": 638968.56
+    },
+    {
+      "month": "2010-05",
+      "naive": 659858.86,
+      "net": 608351.25
+    },
+    {
+      "month": "2010-06",
+      "naive": 752270.14,
+      "net": 672935.41
+    },
+    {
+      "month": "2010-07",
+      "naive": 650712.94,
+      "net": 617764.26
+    },
+    {
+      "month": "2010-08",
+      "naive": 697274.91,
+      "net": 663642.07
+    },
+    {
+      "month": "2010-09",
+      "naive": 924333.01,
+      "net": 844100.37
+    },
+    {
+      "month": "2010-10",
+      "naive": 1165483.91,
+      "net": 1072467.65
+    },
+    {
+      "month": "2010-11",
+      "naive": 1470272.48,
+      "net": 1400559.24
+    },
+    {
+      "month": "2010-12",
+      "naive": 1262598.79,
+      "net": 760323.91
+    },
+    {
+      "month": "2011-01",
+      "naive": 691364.56,
+      "net": 580406.89
+    },
+    {
+      "month": "2011-02",
+      "naive": 523631.89,
+      "net": 500510.33
+    },
+    {
+      "month": "2011-03",
+      "naive": 717639.36,
+      "net": 680582.31
+    },
+    {
+      "month": "2011-04",
+      "naive": 537808.62,
+      "net": 482901.21
+    },
+    {
+      "month": "2011-05",
+      "naive": 770536.02,
+      "net": 732244.18
+    },
+    {
+      "month": "2011-06",
+      "naive": 761739.9,
+      "net": 724991.03
+    },
+    {
+      "month": "2011-07",
+      "naive": 719221.19,
+      "net": 677955.2
+    },
+    {
+      "month": "2011-08",
+      "naive": 759138.38,
+      "net": 702583.98
+    },
+    {
+      "month": "2011-09",
+      "naive": 1058590.17,
+      "net": 1013430.68
+    },
+    {
+      "month": "2011-10",
+      "naive": 1154979.3,
+      "net": 1062677.66
+    },
+    {
+      "month": "2011-11",
+      "naive": 1509496.33,
+      "net": 1432734.99
+    },
+    {
+      "month": "2011-12",
+      "naive": 638810.68,
+      "net": 441366.51
+    }
+  ],
+  "top_by_naive": [
+    {
+      "sku": "22423",
+      "naive": 344563.25,
+      "net": 314513.47,
+      "naive_rank": 1,
+      "net_rank": 1,
+      "product_name": "REGENCY CAKESTAND 3 TIER"
+    },
+    {
+      "sku": "M",
+      "naive": 341104.9,
+      "net": 0.0,
+      "naive_rank": 2,
+      "net_rank": 4706,
+      "product_name": null
+    },
+    {
+      "sku": "DOT",
+      "naive": 322657.48,
+      "net": 0.0,
+      "naive_rank": 3,
+      "net_rank": 4706,
+      "product_name": null
+    },
+    {
+      "sku": "85123A",
+      "naive": 267102.06,
+      "net": 252122.83,
+      "naive_rank": 4,
+      "net_rank": 2,
+      "product_name": "WHITE HANGING HEART T-LIGHT HOLDER"
+    },
+    {
+      "sku": "85099B",
+      "naive": 185566.47,
+      "net": 180830.85,
+      "naive_rank": 5,
+      "net_rank": 3,
+      "product_name": "JUMBO BAG RED RETROSPOT"
+    },
+    {
+      "sku": "23843",
+      "naive": 168469.6,
+      "net": 0.0,
+      "naive_rank": 6,
+      "net_rank": 4706,
+      "product_name": "PAPER CRAFT , LITTLE BIRDIE"
+    },
+    {
+      "sku": "47566",
+      "naive": 149187.05,
+      "net": 147157.43,
+      "naive_rank": 7,
+      "net_rank": 4,
+      "product_name": "PARTY BUNTING"
+    },
+    {
+      "sku": "84879",
+      "naive": 132187.92,
+      "net": 128907.01,
+      "naive_rank": 8,
+      "net_rank": 5,
+      "product_name": "ASSORTED COLOUR BIRD ORNAMENT"
+    },
+    {
+      "sku": "POST",
+      "naive": 127597.42,
+      "net": 0.0,
+      "naive_rank": 9,
+      "net_rank": 4706,
+      "product_name": null
+    },
+    {
+      "sku": "22086",
+      "naive": 123141.54,
+      "net": 116422.49,
+      "naive_rank": 10,
+      "net_rank": 6,
+      "product_name": "PAPER CHAIN KIT 50'S CHRISTMAS"
+    }
+  ],
+  "no_customer": {
+    "pct_rows": 21.994226871184885,
+    "pct_revenue": 13.53633303034153
+  },
+  "layout_bytes": {
+    "csv": 117979883,
+    "parquet": 8818562,
+    "parquet_two_columns": 1343643,
+    "parquet_two_columns_one_month": 112299
+  },
+  "model_seconds": 0.24,
+  "total_seconds": 5.4
+}

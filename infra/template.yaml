@@ -1,0 +1,322 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Reference design for Revenue Truth on AWS. Checked with cfn-lint. It has not been deployed.
+  The pipeline image must first be adapted from DuckDB files to S3 and Athena (see docs/architecture.md, "What changes on AWS").
+
+Parameters:
+  Stage: {Type: String, Default: dev, AllowedValues: [dev, prod]}
+  ImageTag: {Type: String, Description: Git commit of the container image}
+  AlertEmail: {Type: String}
+  SmallModelArn: {Type: String, Description: Bedrock model or inference profile ARN for the small tier}
+  LargeModelArn: {Type: String, Description: Bedrock model or inference profile ARN for the large tier}
+  MonthlyBudgetUsd: {Type: Number, Default: 200}
+
+Resources:
+  Key:
+    Type: AWS::KMS::Key
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - {Effect: Allow, Principal: {AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:root"}, Action: "kms:*", Resource: "*"}
+
+  Landing:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: aws:kms, KMSMasterKeyID: !GetAtt Key.Arn}
+            BucketKeyEnabled: true
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true}
+      VersioningConfiguration: {Status: Enabled}
+      NotificationConfiguration: {EventBridgeConfiguration: {EventBridgeEnabled: true}}
+      LifecycleConfiguration:
+        Rules: [{Status: Enabled, ExpirationInDays: 395, NoncurrentVersionExpiration: {NoncurrentDays: 30}}]
+
+  Lake:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: aws:kms, KMSMasterKeyID: !GetAtt Key.Arn}
+            BucketKeyEnabled: true
+      PublicAccessBlockConfiguration: {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true}
+      VersioningConfiguration: {Status: Enabled}
+
+  SilverDb:
+    Type: AWS::Glue::Database
+    Properties: {CatalogId: !Ref AWS::AccountId, DatabaseInput: {Name: !Sub "silver_${Stage}"}}
+  GoldDb:
+    Type: AWS::Glue::Database
+    Properties: {CatalogId: !Ref AWS::AccountId, DatabaseInput: {Name: !Sub "gold_${Stage}"}}
+
+  Queries:
+    Type: AWS::Athena::WorkGroup
+    Properties:
+      Name: !Sub "revenue-truth-${Stage}"
+      WorkGroupConfiguration:
+        EnforceWorkGroupConfiguration: true
+        BytesScannedCutoffPerQuery: 10737418240  # 10 GB, about five cents: a runaway query stops here
+        ResultConfiguration:
+          OutputLocation: !Sub "s3://${Lake}/athena-results/"
+          EncryptionConfiguration: {EncryptionOption: SSE_KMS, KmsKey: !GetAtt Key.Arn}
+
+  Images:
+    Type: AWS::ECR::Repository
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties: {ImageScanningConfiguration: {ScanOnPush: true}, ImageTagMutability: IMMUTABLE}
+
+  PiiKey:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties: {KmsKeyId: !Ref Key, GenerateSecretString: {PasswordLength: 48, ExcludePunctuation: true}}
+
+  PipelineRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: "sts:AssumeRole"}]
+      ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"]
+      Policies:
+        - PolicyName: pipeline
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: "s3:GetObject", Resource: !Sub "${Landing.Arn}/*"}
+              - {Effect: Allow, Action: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], Resource: !Sub "${Lake.Arn}/*"}
+              - {Effect: Allow, Action: ["s3:ListBucket", "s3:GetBucketLocation"], Resource: [!GetAtt Landing.Arn, !GetAtt Lake.Arn]}
+              - {Effect: Allow, Action: ["athena:StartQueryExecution", "athena:GetQueryExecution", "athena:GetQueryResults"], Resource: !Sub "arn:${AWS::Partition}:athena:${AWS::Region}:${AWS::AccountId}:workgroup/${Queries}"}
+              - Effect: Allow
+                Action: ["glue:GetDatabase", "glue:GetTable", "glue:GetTables", "glue:CreateTable", "glue:UpdateTable", "glue:DeleteTable"]
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:glue:${AWS::Region}:${AWS::AccountId}:catalog"
+                  - !Sub "arn:${AWS::Partition}:glue:${AWS::Region}:${AWS::AccountId}:database/*_${Stage}"
+                  - !Sub "arn:${AWS::Partition}:glue:${AWS::Region}:${AWS::AccountId}:table/*_${Stage}/*"
+              - {Effect: Allow, Action: "secretsmanager:GetSecretValue", Resource: !Ref PiiKey}
+              - {Effect: Allow, Action: ["kms:Decrypt", "kms:GenerateDataKey"], Resource: !GetAtt Key.Arn}
+
+  Pipeline:
+    Type: AWS::Lambda::Function
+    Properties:
+      PackageType: Image
+      Code: {ImageUri: !Sub "${Images.RepositoryUri}:${ImageTag}"}
+      ImageConfig: {Command: [revenue_truth.aws_pipeline.handler]}
+      Role: !GetAtt PipelineRole.Arn
+      MemorySize: 3008
+      Timeout: 900
+      Environment: {Variables: {LANDING: !Ref Landing, LAKE: !Ref Lake, WORKGROUP: !Ref Queries, PII_KEY_SECRET: !Ref PiiKey}}
+
+  FlowRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: states.amazonaws.com}, Action: "sts:AssumeRole"}]
+      Policies:
+        - PolicyName: flow
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: "lambda:InvokeFunction", Resource: !GetAtt Pipeline.Arn}
+              - {Effect: Allow, Action: "sns:Publish", Resource: !Ref Alerts}
+              - {Effect: Allow, Action: ["kms:Decrypt", "kms:GenerateDataKey"], Resource: !GetAtt Key.Arn}
+
+  DailyLoad:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      RoleArn: !GetAtt FlowRole.Arn
+      Definition:
+        StartAt: Ingest
+        States:
+          Ingest:
+            Type: Task
+            Resource: arn:aws:states:::lambda:invoke
+            Parameters: {FunctionName: !Ref Pipeline, Payload: {step: ingest, "day.$": "$.day"}}
+            ResultPath: null
+            Retry: [{ErrorEquals: [States.ALL], IntervalSeconds: 60, MaxAttempts: 2, BackoffRate: 2}]
+            Catch: [{ErrorEquals: [States.ALL], ResultPath: $.error, Next: TellTeam}]
+            Next: BuildAndTest
+          BuildAndTest:
+            Type: Task
+            Resource: arn:aws:states:::lambda:invoke
+            Parameters: {FunctionName: !Ref Pipeline, Payload: {step: build, "day.$": "$.day"}}
+            ResultPath: null
+            Catch: [{ErrorEquals: [States.ALL], ResultPath: $.error, Next: TellTeam}]
+            End: true
+          TellTeam:
+            Type: Task
+            Resource: arn:aws:states:::sns:publish
+            Parameters: {TopicArn: !Ref Alerts, Subject: Daily revenue load failed, "Message.$": "States.JsonToString($)"}
+            Next: Failed
+          Failed: {Type: Fail}
+
+  StartRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: events.amazonaws.com}, Action: "sts:AssumeRole"}]
+      Policies:
+        - PolicyName: start
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement: [{Effect: Allow, Action: "states:StartExecution", Resource: !Ref DailyLoad}]
+
+  DayComplete:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: The source system writes DAY/_SUCCESS last. That file starts the load for the day.
+      EventPattern:
+        source: [aws.s3]
+        detail-type: [Object Created]
+        detail: {bucket: {name: [!Ref Landing]}, object: {key: [{suffix: /_SUCCESS}]}}
+      Targets:
+        - Id: load
+          Arn: !Ref DailyLoad
+          RoleArn: !GetAtt StartRole.Arn
+          InputTransformer: {InputPathsMap: {key: $.detail.object.key}, InputTemplate: '{"day": <key>}'}
+          DeadLetterConfig: {Arn: !GetAtt MissedEvents.Arn}
+
+  MissedEvents:
+    Type: AWS::SQS::Queue
+    Properties: {SqsManagedSseEnabled: true, MessageRetentionPeriod: 1209600}
+  MissedEventsPolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref MissedEvents]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: {Service: events.amazonaws.com}
+            Action: "sqs:SendMessage"
+            Resource: !GetAtt MissedEvents.Arn
+            Condition: {ArnEquals: {"aws:SourceArn": !GetAtt DayComplete.Arn}}
+
+  Approvals:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: trace_id, AttributeType: S}]
+      KeySchema: [{AttributeName: trace_id, KeyType: HASH}]
+      TimeToLiveSpecification: {AttributeName: expires_at, Enabled: true}
+      PointInTimeRecoverySpecification: {PointInTimeRecoveryEnabled: true}
+      SSESpecification: {SSEEnabled: true, SSEType: KMS, KMSMasterKeyId: !Ref Key}
+
+  Guardrail:
+    Type: AWS::Bedrock::Guardrail
+    Properties:
+      Name: !Sub "revenue-truth-${Stage}"
+      BlockedInputMessaging: I can't help with that request.
+      BlockedOutputsMessaging: I can't show that answer.
+      ContentPolicyConfig:
+        FiltersConfig: [{Type: PROMPT_ATTACK, InputStrength: HIGH, OutputStrength: NONE}]
+      SensitiveInformationPolicyConfig:
+        PiiEntitiesConfig: [{Type: EMAIL, Action: ANONYMIZE}, {Type: PHONE, Action: ANONYMIZE}]
+
+  AssistantRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: "sts:AssumeRole"}]
+      ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"]
+      Policies:
+        - PolicyName: assistant
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: "bedrock:InvokeModel", Resource: [!Ref SmallModelArn, !Ref LargeModelArn]}
+              - {Effect: Allow, Action: "bedrock:ApplyGuardrail", Resource: !GetAtt Guardrail.GuardrailArn}
+              - {Effect: Allow, Action: ["athena:StartQueryExecution", "athena:GetQueryExecution", "athena:GetQueryResults"], Resource: !Sub "arn:${AWS::Partition}:athena:${AWS::Region}:${AWS::AccountId}:workgroup/${Queries}"}
+              - Effect: Allow  # gold only: the assistant has no path to silver tables or raw files
+                Action: ["glue:GetDatabase", "glue:GetTable"]
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:glue:${AWS::Region}:${AWS::AccountId}:catalog"
+                  - !Sub "arn:${AWS::Partition}:glue:${AWS::Region}:${AWS::AccountId}:database/${GoldDb}"
+                  - !Sub "arn:${AWS::Partition}:glue:${AWS::Region}:${AWS::AccountId}:table/${GoldDb}/*"
+              - {Effect: Allow, Action: "s3:GetObject", Resource: !Sub "${Lake.Arn}/gold/*"}
+              - {Effect: Allow, Action: ["s3:GetObject", "s3:PutObject"], Resource: !Sub "${Lake.Arn}/athena-results/*"}
+              - {Effect: Allow, Action: "s3:GetBucketLocation", Resource: !GetAtt Lake.Arn}
+              - {Effect: Allow, Action: ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem"], Resource: !GetAtt Approvals.Arn}
+              - {Effect: Allow, Action: ["kms:Decrypt", "kms:GenerateDataKey"], Resource: !GetAtt Key.Arn}
+
+  Assistant:
+    Type: AWS::Lambda::Function
+    Properties:
+      PackageType: Image
+      Code: {ImageUri: !Sub "${Images.RepositoryUri}:${ImageTag}"}
+      ImageConfig: {Command: [revenue_truth.aws_assistant.handler]}
+      Role: !GetAtt AssistantRole.Arn
+      MemorySize: 1024
+      Timeout: 60
+      TracingConfig: {Mode: Active}
+      Environment:
+        Variables:
+          PROVIDER: bedrock
+          BEDROCK_SMALL_MODEL: !Ref SmallModelArn
+          BEDROCK_LARGE_MODEL: !Ref LargeModelArn
+          GUARDRAIL: !GetAtt Guardrail.GuardrailId
+          APPROVALS_TABLE: !Ref Approvals
+          WORKGROUP: !Ref Queries
+
+  AssistantUrl:
+    Type: AWS::Lambda::Url
+    Properties: {TargetFunctionArn: !Ref Assistant, AuthType: AWS_IAM}
+
+  Alerts:
+    Type: AWS::SNS::Topic
+    Properties: {Subscription: [{Protocol: email, Endpoint: !Ref AlertEmail}]}
+
+  AssistantErrors:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{Name: FunctionName, Value: !Ref Assistant}]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alerts]
+
+  LoadMissing:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: No successful load in the last day. A load that never starts raises no error, so silence needs its own alarm.
+      Namespace: AWS/States
+      MetricName: ExecutionsSucceeded
+      Dimensions: [{Name: StateMachineArn, Value: !Ref DailyLoad}]
+      Statistic: Sum
+      Period: 86400
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Ref Alerts]
+
+  Spend:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget: {BudgetType: COST, TimeUnit: MONTHLY, BudgetLimit: {Amount: !Ref MonthlyBudgetUsd, Unit: USD}}
+      NotificationsWithSubscribers:
+        - Notification: {NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 80, ThresholdType: PERCENTAGE}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
+
+Outputs:
+  AssistantUrl: {Value: !GetAtt AssistantUrl.FunctionUrl}
+  LandingBucket: {Value: !Ref Landing}

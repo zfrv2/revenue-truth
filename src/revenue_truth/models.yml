@@ -1,0 +1,10 @@
+# Model routing. Prices: AWS price list, Bedrock, eu-central-1, regional on-demand, read 30 December 2026.
+# USD per one million tokens. Bedrock model ids come from the environment, because they differ by account and region.
+tiers:
+  small: {models: [haiku], why: "Turning a question into a plan is short, structured work."}
+  large: {models: [sonnet, haiku], why: "Writing the answer needs more care. If it fails, fall back to the small model."}
+tasks: {plan: small, answer: large}
+models:
+  haiku: {name: Claude Haiku 5.5, id_env: BEDROCK_SMALL_MODEL, usd_in: 0.11, usd_out: 0.55}
+  sonnet: {name: Claude Sonnet 5.5, id_env: BEDROCK_LARGE_MODEL, usd_in: 2.20, usd_out: 11.00}
+budget_usd_per_question: 0.05

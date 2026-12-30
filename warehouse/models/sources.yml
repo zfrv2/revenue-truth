@@ -1,0 +1,5 @@
+version: 2
+sources:
+  - name: bronze
+    schema: bronze
+    tables: [{name: orders}, {name: refunds}, {name: events}, {name: products}]

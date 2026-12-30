@@ -1,0 +1,24 @@
+version: 2
+models:
+  - name: dim_product
+    columns:
+      - {name: product_key, data_tests: [unique, not_null]}
+  - name: dim_customer
+    columns:
+      - {name: customer_key, data_tests: [unique, not_null]}
+  - name: fct_order_line
+    columns:
+      - {name: order_line_key, data_tests: [unique, not_null]}
+      - name: product_key
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('dim_product'), field: product_key}}
+      - name: date_key
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_date'), field: date_key}}
+  - name: fct_refund
+    columns:
+      - {name: refund_id, data_tests: [unique, not_null]}
+  - name: fct_web_purchase
+    columns:
+      - {name: event_id, data_tests: [unique, not_null]}

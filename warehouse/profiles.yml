@@ -1,0 +1,4 @@
+revenue_truth:
+  target: local
+  outputs:
+    local: {type: duckdb, path: "{{ env_var('WAREHOUSE') }}", threads: 4}
